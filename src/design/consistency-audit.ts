@@ -495,12 +495,19 @@ function auditTypeScale(issues: Issue[]) {
     return out
   }
 
-  root.style.setProperty("--ui-font-size-base", "0.875rem")
-  const before = sizes()
-  root.style.setProperty("--ui-font-size-base", "1.75rem")
-  const after = sizes()
-  if (held) root.style.setProperty("--ui-font-size-base", held)
-  else root.style.removeProperty("--ui-font-size-base")
+  measuring = true
+  let before: Map<Element, number>
+  let after: Map<Element, number>
+  try {
+    root.style.setProperty("--ui-font-size-base", "0.875rem")
+    before = sizes()
+    root.style.setProperty("--ui-font-size-base", "1.75rem")
+    after = sizes()
+  } finally {
+    if (held) root.style.setProperty("--ui-font-size-base", held)
+    else root.style.removeProperty("--ui-font-size-base")
+    measuring = false
+  }
 
   const frozen: Element[] = []
   for (const [el, small] of before) {
@@ -595,6 +602,16 @@ export function watchConsistency() {
   ;(window as unknown as Record<string, unknown>).designIssues = collectIssues
 
   let timer = 0
+  const runQuietly = () => {
+    try {
+      runConsistencyAudit()
+    } finally {
+      /* Drain synchronous mutations caused by our own probe & type-scale
+         perturbation so the observers never schedule an infinite 350ms loop. */
+      observer.takeRecords()
+      tokens.takeRecords()
+    }
+  }
   const schedule = () => {
     window.clearTimeout(timer)
     timer = window.setTimeout(() => {
@@ -606,7 +623,7 @@ export function watchConsistency() {
         .catch(() => undefined)
         .then(() =>
           requestAnimationFrame(() =>
-            requestAnimationFrame(() => runConsistencyAudit())
+            requestAnimationFrame(() => runQuietly())
           )
         )
     }, 350)
@@ -627,7 +644,10 @@ export function watchConsistency() {
 
   // Tokens live on <html> as attributes and inline styles, which the child-list
   // observer above cannot see, so they get their own trigger.
-  const tokens = new MutationObserver(() => schedule())
+  const tokens = new MutationObserver(() => {
+    if (measuring) return
+    schedule()
+  })
   tokens.observe(document.documentElement, {
     attributes: true,
     attributeFilter: ["style", "class", ...TOKEN_ATTRIBUTES],

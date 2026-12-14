@@ -20,7 +20,11 @@ import { callerAddress, take } from "./rate-limit"
 export async function POST(request: Request) {
   const keyed = routeName() === "gateway" ? "AI_GATEWAY_API_KEY" : "TYPESAFE_API_KEY"
   if (!process.env[keyed]) {
-    return NextResponse.json({ error: `${keyed} is not set on the server.` }, { status: 503 })
+    console.error(`[design] missing required server credential: ${keyed}`)
+    return NextResponse.json(
+      { error: "Design generation is not configured on this server." },
+      { status: 503 }
+    )
   }
 
   let brief: unknown
@@ -68,7 +72,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("[design] generation failed", error)
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Generation failed." },
+      { error: "Generation failed. Please try again." },
       { status: 502 }
     )
   }

@@ -35,11 +35,18 @@
  * limit if someone deletes a rule and nobody notices.
  */
 
+function positiveIntEnv(name: string, fallback: number): number {
+  const raw = process.env[name]
+  if (raw === undefined || raw.trim() === "") return fallback
+  const parsed = Number(raw)
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback
+}
+
 /** Per address: how many generations, over how long a window. */
-const PER_IP = Number(process.env.RATE_LIMIT_PER_IP ?? 3)
-const WINDOW_MS = Number(process.env.RATE_LIMIT_WINDOW_MS ?? 10 * 60 * 1000)
+const PER_IP = positiveIntEnv("RATE_LIMIT_PER_IP", 3)
+const WINDOW_MS = positiveIntEnv("RATE_LIMIT_WINDOW_MS", 10 * 60 * 1000)
 /** Across everyone, over the same window. A ceiling on the whole bill. */
-const GLOBAL = Number(process.env.RATE_LIMIT_GLOBAL ?? 60)
+const GLOBAL = positiveIntEnv("RATE_LIMIT_GLOBAL", 60)
 
 /** Timestamps of recent calls, newest last, keyed by address. */
 const hits = new Map<string, number[]>()
@@ -53,9 +60,13 @@ const hits = new Map<string, number[]>()
  * knowing before this code is copied somewhere with a different front door.
  */
 export function callerAddress(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for")
-  if (forwarded) return forwarded.split(",")[0].trim()
-  return request.headers.get("x-real-ip") ?? "unknown"
+  const vercel = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim()
+  if (vercel) return vercel
+  const realIp = request.headers.get("x-real-ip")?.trim()
+  if (realIp) return realIp
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+  if (forwarded) return forwarded
+  return "unknown"
 }
 
 export type Verdict = { ok: true } | { ok: false; retryAfter: number; reason: "ip" | "global" }

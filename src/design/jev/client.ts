@@ -89,6 +89,7 @@ function gatewayClient(): JevClient {
         model: process.env.JEV_GATEWAY_MODEL ?? "typesafe-ai/jev",
         state: state as never,
         questions: asked as never,
+        abortSignal: AbortSignal.timeout(30_000),
         /* The briefs are the user's words. Nothing needs to be kept. */
         providerOptions: { gateway: { zeroDataRetention: true } },
       })

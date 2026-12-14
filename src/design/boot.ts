@@ -19,9 +19,23 @@
 export const PAINT_KEY = "dynamic-ui:paint"
 
 export const bootScript = `(function(){try{
-var p=localStorage.getItem(${JSON.stringify(PAINT_KEY)});if(!p)return;
+var p=localStorage.getItem(${JSON.stringify(PAINT_KEY)});if(!p||p.length>65536)return;
 var d=JSON.parse(p),r=document.documentElement;
-for(var k in d.style)r.style.setProperty(k,d.style[k]);
-for(var a in d.data)r.setAttribute(a,d.data[a]);
+if(!d||typeof d!=='object')return;
+var propRe=/^--[a-z0-9-]+$/i,attrRe=/^data-ui-[a-z0-9-]+$/i,badVal=/[;{}]|url\\s*\\(/i;
+if(d.style&&typeof d.style==='object'){
+  for(var k in d.style){
+    if(!Object.prototype.hasOwnProperty.call(d.style,k))continue;
+    var sv=d.style[k];
+    if(propRe.test(k)&&typeof sv==='string'&&sv.length<=256&&!badVal.test(sv))r.style.setProperty(k,sv);
+  }
+}
+if(d.data&&typeof d.data==='object'){
+  for(var a in d.data){
+    if(!Object.prototype.hasOwnProperty.call(d.data,a))continue;
+    var av=d.data[a];
+    if(attrRe.test(a)&&typeof av==='string'&&av.length<=64)r.setAttribute(a,av);
+  }
+}
 r.classList.toggle('dark',!!d.dark);
 }catch(e){}})()`

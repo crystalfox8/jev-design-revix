@@ -864,10 +864,15 @@ body {
 
 /* ── Focus: one ring for the whole engine ───────────────────────────────── */
 
-*:focus-visible {
-  outline: none;
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 [data-slot]:focus-visible {
+  /* Keep a transparent outline so Windows Forced Colors / High Contrast mode
+     still draws a visible focus indicator when box-shadow is stripped. */
+  outline: 2px solid transparent;
+  outline-offset: 2px;
   box-shadow: 0 0 0 calc(var(--ui-border-width) + 1px) var(--ring);
 }
 
@@ -1814,10 +1819,11 @@ body::after {
 }
 
 /* A third of the cycle is the pass; the rest is the wait. A radar spends most
-   of its time somewhere else, and so should this. */
+   of its time somewhere else, and so should this. Uses transform so the pass
+   stays on the GPU compositor instead of triggering main-thread repaints. */
 @keyframes ui-sweep {
-  0% { background-position: -80% 0; }
-  45%, 100% { background-position: 180% 0; }
+  0% { transform: translateX(-100%); }
+  45%, 100% { transform: translateX(240%); }
 }
 
 /* Only what is raising an alarm blinks. A blinking interface is a broken one;
@@ -1856,9 +1862,11 @@ body::after {
   )::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 0 auto 0 0;
+  width: 75%;
   pointer-events: none;
   z-index: 1;
+  will-change: transform;
   /* Broad and faint, not narrow and bright.
      
      Two versions were wrong in opposite ways. The first was a band across half
@@ -1881,7 +1889,6 @@ body::after {
       transparent 100%
     )
     no-repeat;
-  background-size: 75% 100%;
   animation: ui-sweep 14s linear infinite;
 }
 
@@ -1889,8 +1896,10 @@ body::after {
    including the parts that never waited for them. */
 @media (prefers-reduced-motion: reduce) {
   [data-ui-ambient] *,
-  [data-ui-ambient] *::before {
+  [data-ui-ambient] *::before,
+  [data-ui-ambient] *::after {
     animation: none !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
